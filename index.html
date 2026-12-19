@@ -42,7 +42,7 @@ button[disabled]{opacity:.6}
 </form>
 <script>
 (function(){
-  var KEY='s7stl.unlock', SALT='04b99a6daf9363101930220a3e2d0df9', ITER=600000, HASH='ffc2bafc07ee28c8b2f95c6d2b38f767ce1d54d3fec3ea70d1143dea5d8b9ea2';
+  var KEY='s7stl.unlock', SALT='3c378452e19aa072b951c1a959406b42', ITER=600000, HASH='e08ce3c2c39654e308d49f36e5af9c2834f94eba4124517b0d8d8db321a4924f';
   var f=document.getElementById('f'), p=document.getElementById('p'), b=document.getElementById('b'), m=document.getElementById('m');
   if (sessionStorage.getItem(KEY)==='1') { location.replace('./app.html'); return; }
   function toBytes(h){ var n=h.length>>1, a=new Uint8Array(n); for (var i=0;i<n;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }

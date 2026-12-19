@@ -8,10 +8,11 @@ css = open('src/style.css').read()
 shutil.copyfile('/tmp/pwa/app.js', 'app.js')
 
 # ---- password gate -------------------------------------------------------
-# Only the SHA-256 of the password is kept here, never the password itself.
+# Only the PBKDF2 hash of the password is kept here, never the password itself.
 GATE_KEY = 's7stl.unlock'
-GATE_SALT = 's7stl-gate-v1|'
-GATE_HASH = 'db69592ff5efb0cbeb93b82dc6f0e2aaad6f4887b73323f8d600b7ab5be16f9d'
+GATE_SALT = '3c378452e19aa072b951c1a959406b42'
+GATE_ITER = 600000
+GATE_HASH = 'e08ce3c2c39654e308d49f36e5af9c2834f94eba4124517b0d8d8db321a4924f'
 
 app = f'''<!doctype html>
 <html lang="en" dir="ltr">
@@ -84,18 +85,22 @@ button[disabled]{{opacity:.6}}
 </form>
 <script>
 (function(){{
-  var KEY='{GATE_KEY}', SALT='{GATE_SALT}', HASH='{GATE_HASH}';
+  var KEY='{GATE_KEY}', SALT='{GATE_SALT}', ITER={GATE_ITER}, HASH='{GATE_HASH}';
   var f=document.getElementById('f'), p=document.getElementById('p'), b=document.getElementById('b'), m=document.getElementById('m');
   if (sessionStorage.getItem(KEY)==='1') {{ location.replace('./app.html'); return; }}
-  function hex(buf){{ var a=new Uint8Array(buf), s=''; for (var i=0;i<a.length;i++) s+=(a[i]<16?'0':'')+a[i].toString(16); return s; }}
+  function toBytes(h){{ var n=h.length>>1, a=new Uint8Array(n); for (var i=0;i<n;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }}
+  function same(a,c){{ if (a.length!==c.length) return false; var d=0; for (var i=0;i<a.length;i++) d|=a[i]^c[i]; return d===0; }}
   function fail(t){{ m.textContent=t; f.classList.remove('bad'); void f.offsetWidth; f.classList.add('bad'); p.select(); }}
   f.addEventListener('submit', function(e){{
     e.preventDefault();
     var pw=p.value; if(!pw){{ fail('Enter the password.'); return; }}
-    if(!(window.crypto && crypto.subtle && crypto.subtle.digest)){{ m.textContent='This browser cannot check the password on this page.'; return; }}
-    b.disabled=true; m.textContent='';
-    crypto.subtle.digest('SHA-256', new TextEncoder().encode(SALT+pw)).then(function(d){{
-      if (hex(d)===HASH) {{ try{{ sessionStorage.setItem(KEY,'1'); }}catch(_){{}} location.replace('./app.html'); }}
+    if(!(window.crypto && crypto.subtle && crypto.subtle.importKey && crypto.subtle.deriveBits)){{ m.textContent='This browser cannot check the password on this page.'; return; }}
+    b.disabled=true; m.textContent='Checking\\u2026';
+    var enc=new TextEncoder();
+    crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']).then(function(k){{
+      return crypto.subtle.deriveBits({{name:'PBKDF2', salt:toBytes(SALT), iterations:ITER, hash:'SHA-256'}}, k, 256);
+    }}).then(function(bits){{
+      if (same(new Uint8Array(bits), toBytes(HASH))) {{ try{{ sessionStorage.setItem(KEY,'1'); }}catch(_){{}} location.replace('./app.html'); }}
       else {{ b.disabled=false; fail('Wrong password.'); }}
     }}).catch(function(){{ b.disabled=false; m.textContent='Could not check the password. Try again.'; }});
   }});
